@@ -76,9 +76,9 @@ export function MixApp() {
     if (Object.keys(restored).length) {
       useMixStore.setState({ settings: { ...useMixStore.getState().settings, ...restored } });
     }
-    // service worker (PWA)
+    // service worker (PWA) — относительный путь: сайт живёт в подпапке /MIX-V3/
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+      navigator.serviceWorker.register('sw.js').catch(() => undefined);
     }
     // restore last project or show welcome
     (async () => {

@@ -119,35 +119,39 @@ MIX — это Progressive Web App: откройте сайт в Safari на iPa
 
 ## Запуск из исходников
 
-Требуется [Node.js ≥ 20](https://nodejs.org) или [Bun](https://bun.sh).
+Требуется [Node.js ≥ 20](https://nodejs.org).
 
 ```bash
 # клонировать репозиторий
-git clone https://github.com/<ваш-логин>/mix-studio.git
-cd mix-studio
+git clone https://github.com/Data-Source-Analytics/MIX-V3.git
+cd MIX-V3
 
 # установить зависимости
-bun install        # или: npm install
+npm install
 
 # запустить в dev-режиме
-bun run dev        # или: npm run dev
-# → http://localhost:3000
+npm run dev
+# → http://localhost:3000/MIX-V3
 
-# продакшен-сборка
-bun run build && bun run start
+# продакшен-сборка (готовый статический сайт в папке out/)
+npm run build
 ```
 
 ### Деплой
 
-PWA требует **HTTPS** для установки и service worker. Простейшие варианты:
+Проект уже настроен на **GitHub Pages** (статический экспорт Next.js):
 
-```bash
-# Vercel (рекомендуется для Next.js)
-vercel
+- Сайт: **https://data-source-analytics.github.io/MIX-V3/**
+- Workflow `.github/workflows/ci.yml` при каждом push в `main` собирает
+  статический сайт (`npm run build` → папка `out/`) и публикует его.
+- Одна настройка (проверьте): Settings → Pages → Source: **GitHub Actions**.
 
-# или любой Node-хостинг
-npm run build && npm run start
-```
+Как обновить сайт: **Add file → Upload files** → перетащить содержимое
+архива (одноимённые файлы заменятся сами) → **Commit changes**.
+Через минуту новая версия на сайте.
+
+`basePath` в `next.config.ts` обязан совпадать с именем репозитория.
+Если переименуете репозиторий — поменяйте `basePath: "/MIX-V3"`.
 
 ## Технологии
 
@@ -230,8 +234,9 @@ ibisPaint, Tayasui Sketches, Art Set and Adobe Photoshop Sketch:
 - **Installable PWA**: works fully offline after first load — Add to Home
   Screen from Safari, no App Store needed
 
-**Quick start:** `bun install && bun run dev` → http://localhost:3000
-Requires Node.js ≥ 20 and an HTTPS host (e.g. Vercel) for PWA install & service worker.
+**Quick start:** `npm install && npm run dev` → http://localhost:3000/MIX-V3
+Requires Node.js ≥ 20. Hosted on GitHub Pages (HTTPS) — PWA install and
+service worker work out of the box.
 
 Built with Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui,
 Zustand and a custom Canvas 2D drawing engine (see `src/lib/drawing/engine.ts`).

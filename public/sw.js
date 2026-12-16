@@ -1,64 +1,81 @@
-const VERSION = 'mix-v2';
-const STATIC_CACHE = `${VERSION}-static`;
+/* MIX — Service Worker: офлайн-режим для PWA на GitHub Pages.
+   Приложение живёт в подпапке /MIX-V3/, поэтому база вычисляется из адреса
+   самого sw.js — никаких абсолютных путей от корня домена. */
+'use strict';
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+const VERSION = 'mix-v3';
+const BASE = new URL('.', self.location.href).href; // например https://…/MIX-V3/
+
+const PRECACHE = [
+  BASE + 'manifest.json',
+  BASE + 'icons/icon-192.png',
+  BASE + 'icons/icon-512.png',
+  BASE + 'icons/icon-maskable-512.png',
+  BASE + 'icons/icon-180.png',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(VERSION)
+      .then((cache) => cache.addAll(PRECACHE))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    (async () => {
-      const keys = await caches.keys();
-      await Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k)));
-      await self.clients.claim();
-    })()
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
-// Immutable assets only (icons, manifest)
-async function cacheFirst(request) {
-  const cached = await caches.match(request);
-  if (cached) return cached;
-  const response = await fetch(request);
-  if (response && response.status === 200 && response.type === 'basic') {
-    const cache = await caches.open(STATIC_CACHE);
-    cache.put(request, response.clone());
-  }
-  return response;
-}
-
-// Network first, cache fallback: keeps dev-mode fresh, still fills the
-// cache for offline use. Production _next/static URLs are content-hashed,
-// so a cached copy is always safe to reuse offline.
-async function networkFirst(request) {
-  const cache = await caches.open(STATIC_CACHE);
-  try {
-    const response = await fetch(request);
-    if (response && response.status === 200) {
-      cache.put(request, response.clone());
-    }
-    return response;
-  } catch (err) {
-    const cached = await cache.match(request);
-    if (cached) return cached;
-    throw err;
-  }
-}
-
 self.addEventListener('fetch', (event) => {
-  const { request } = event;
-  if (request.method !== 'GET') return;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/icons') || url.pathname === '/manifest.json') {
-    event.respondWith(cacheFirst(request));
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  let url;
+  try {
+    url = new URL(req.url);
+  } catch {
     return;
   }
-  if (
-    url.pathname.startsWith('/_next/static') ||
-    url.pathname === '/' ||
-    request.mode === 'navigate'
-  ) {
-    event.respondWith(networkFirst(request));
+  if (url.origin !== self.location.origin) return;
+  // Обрабатываем только запросы внутри /MIX-V3/ (приложение),
+  // остальное на домене не трогаем.
+  if (!url.href.startsWith(BASE)) return;
+
+  const isImmutable = url.pathname.includes('/_next/static/');
+  const isIcon = url.href.startsWith(BASE + 'icons/');
+
+  // Неизменяемые ассеты сборки, иконки и манифест — cache-first
+  if (isImmutable || isIcon || url.href === BASE + 'manifest.json') {
+    event.respondWith(
+      caches.match(req).then(
+        (hit) =>
+          hit ||
+          fetch(req).then((res) => {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(req, copy));
+            return res;
+          })
+      )
+    );
+    return;
   }
+
+  // Навигация и всё остальное — network-first с офлайн-фолбэком
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(VERSION).then((c) => c.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((hit) => hit || caches.match(BASE)))
+  );
 });

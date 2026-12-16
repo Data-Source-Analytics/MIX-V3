@@ -13,7 +13,7 @@ export function BrandMark({
 }) {
   return (
     <img
-      src="/icons/icon-192.png"
+      src="icons/icon-192.png"
       alt="MIX"
       width={size}
       height={size}
